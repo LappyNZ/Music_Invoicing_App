@@ -35,9 +35,10 @@
   </div>
 </div>
 
-{% if future and not started %}
+{% if not started and not ended %}
 <div class="panel warn mb-3">
-  <b>{{ term.name }} hasn’t been set up yet.</b> <a href="{{ url_for('register_bp.start_term', term=term.id) }}">Get it ready</a> to set the days off and check everyone’s regular lesson.
+  <b>{{ term.name }} hasn’t been set up yet.</b> <a href="{{ url_for('register_bp.start_term', term=term.id) }}">Get {{ term.name }} ready</a>
+  to set the days off and everyone’s regular lesson{{ ', and replace lessons entered earlier' if not future }}.
 </div>
 {% endif %}
 

@@ -269,6 +269,39 @@ def test_starting_keeps_lessons_already_entered_but_gives_them_the_new_rate(clie
     assert [r["status"] for r in rows].count("holiday") == 1
 
 
+def test_lessons_entered_before_a_term_is_set_up_are_offered_for_replacing(client, db, term4, student, lesson):
+    alice = student("Alice Aroha", lesson_day=1, lesson_start="15:30", lesson_minutes=30, lesson_rate=70)
+    ben = student("Ben Brown", lesson_day=3, lesson_start="16:00", lesson_minutes=30, lesson_rate=70)
+    weekly(lesson, alice, weeks=10, start="2026-10-14", time="15:30")           # entered on Wednesdays
+    marked = weekly(lesson, ben, weeks=10, start="2026-10-14", time="16:00")
+    db.execute("UPDATE lessons SET status='cancelled' WHERE id=?", (marked[2],))
+    db.commit()
+
+    html = page(client, f"/terms/start?term={term4['id']}")
+
+    assert f'id="rep-{alice}" checked' in html                                  # untouched: ticked to begin with
+    assert f'id="rep-{ben}">' in html                                           # one of Ben's is marked: left to you
+    assert "Replace the <b>10 lessons</b> already entered for 1 student" in html
+
+
+def test_replacing_starts_the_lessons_again_from_the_regular_lesson(client, db, term4, student, lesson):
+    alice = student("Alice Aroha")
+    entered = weekly(lesson, alice, weeks=10, start="2026-10-14", time="15:30")  # Wednesdays, the old day
+    db.execute("UPDATE lessons SET status='cancelled' WHERE id=?", (entered[1],))
+    db.commit()
+    extra = lesson(alice, "2026-11-20 10:00", kind="extra")
+
+    client.post("/terms/start", data=start_form(term4, {alice: ("1", "16:00", "45", "60")}, replace_1="1"))
+
+    rows = db.execute("SELECT id, lesson_time, duration, rate, status, kind FROM lessons ORDER BY lesson_time").fetchall()
+    mondays = [r for r in rows if r["kind"] == "regular" and r["status"] != "cancelled"]
+    assert len(mondays) == 10 and all(r["lesson_time"].endswith("16:00") for r in mondays)
+    assert {(r["duration"], r["rate"]) for r in mondays} == {(45, 60.0)}
+    assert [r["lesson_time"] for r in mondays if r["status"] == "holiday"] == ["2026-10-26 16:00"]
+    assert {r["id"] for r in rows} >= {entered[1], extra}                       # what you'd marked is kept
+    assert len(rows) == 12
+
+
 def test_a_day_off_unticked_later_puts_its_lessons_back(client, db, term4, student):
     alice = student()
     client.post("/terms/start", data=start_form(term4, {alice: ("1", "15:30", "30", "70")}))
@@ -401,3 +434,9 @@ def test_home_leaves_making_invoices_until_the_last_weeks_of_term(client, db, to
     html = page(client, "/")
 
     assert "Term 4 2026 · week 5 of 10" in html and "Make the Term 4 2026 invoices" not in html
+
+
+def test_the_register_offers_to_set_up_a_term_on_now_that_was_never_set_up(client, term4, today):
+    today("2026-12-08")
+
+    assert f"/terms/start?term={term4['id']}" in page(client, f"/register?term={term4['id']}")

@@ -53,7 +53,10 @@
   <section class="panel" aria-labelledby="students-h">
     <h3 id="students-h" class="h5">3. Everyone’s regular lesson</h3>
     <p class="hint mb-2">Ticked students get a lesson every week of the term. Change a rate here for a family paying less (it’s per hour).
-      Students marked <span class="chip chip-ok">entered</span> already have this term’s lessons: they stay as they are, but a new rate applies to them.</p>
+      Students marked <span class="chip chip-ok">entered</span> already have lessons in this term. Tick <b>Replace</b> to start them again
+      from the regular lesson in their row; untick it to keep them as they are (a new rate still applies).
+      Lessons you’ve marked cancelled, missed or extra are always kept.
+      {% if rows|selectattr('existing')|list %}<button type="button" class="btn btn-sm btn-link-dark p-0 align-baseline" id="replace-all">Tick Replace for everyone</button>{% endif %}</p>
     <div class="table-responsive">
       <table class="table table-sm align-middle mb-0 term-students">
         <thead><tr><th scope="col">Lessons</th><th scope="col">Student</th><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Minutes</th><th scope="col">$ / hour</th></tr></thead>
@@ -62,6 +65,8 @@
           <tr class="{{ 'table-light' if r.existing }}">
             <td>
               {% if r.existing %}<span class="chip chip-ok" title="Already entered">{{ r.existing }} entered</span>
+                {% if r.replaceable %}<div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="replace_{{ r.id }}" value="1"
+                  id="rep-{{ r.id }}"{{ ' checked' if r.replace }}><label class="form-check-label small" for="rep-{{ r.id }}">Replace</label></div>{% endif %}
               {% else %}<input class="form-check-input" type="checkbox" name="include_{{ r.id }}" value="1" id="inc-{{ r.id }}" aria-label="Weekly lessons for {{ r.name }}"{{ ' checked' if r.include }}>{% endif %}
             </td>
             <td><label for="{{ 'inc-' ~ r.id if not r.existing else 'day-' ~ r.id }}" class="fw-bold mb-0">{{ r.name }}</label>
@@ -87,6 +92,7 @@
     <ul class="mb-2">
       <li>Add <b>{{ plan.new_lessons }} lesson{{ 's' if plan.new_lessons != 1 }}</b> for {{ plan.students }} student{{ 's' if plan.students != 1 }}, from {{ fmt_long(start) }} to {{ fmt_long(end) }}.</li>
       {% if plan.on_holidays %}<li>Mark {{ plan.on_holidays }} lesson{{ 's' if plan.on_holidays != 1 }} on days off as holidays, with no charge.</li>{% endif %}
+      {% if plan.replaced %}<li>Replace the <b>{{ plan.replaced_lessons }} lesson{{ 's' if plan.replaced_lessons != 1 }}</b> already entered for {{ plan.replaced|length }} student{{ 's' if plan.replaced|length != 1 }} (included in the lessons added above).</li>{% endif %}
       {% if plan.already %}<li>Keep the lessons already entered for {{ plan.already|length }} student{{ 's' if plan.already|length != 1 }}.</li>{% endif %}
     </ul>
     {% if plan.after %}
@@ -112,6 +118,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // The summary is worked out by the server; say when it no longer matches what's on the page.
   const form = document.getElementById('termForm'), note = document.querySelector('#plan .stale-note');
   form.addEventListener('input', (e) => { if (e.target.name !== 'drop_after') note.hidden = false; });
+  const all = document.getElementById('replace-all');
+  if (all) all.addEventListener('click', () => {
+    form.querySelectorAll('input[name^="replace_"]').forEach((box) => { box.checked = true; });
+    note.hidden = false;
+  });
   {% if previewed %}document.getElementById('plan').scrollIntoView({ block: 'center' });{% endif %}
 });
 </script>
