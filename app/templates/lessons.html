@@ -23,7 +23,7 @@
         <input type="number" name="duration" class="form-control" placeholder="Lesson Time (mins)" required>
     </div>
     <div class="col-md-2">
-        <input type="number" name="rate" step="0.01" class="form-control" placeholder="Hourly Rate ($)" required>
+        <input type="number" name="rate" step="any" class="form-control" placeholder="Hourly Rate ($)" required>
     </div>
     <div class="col-md-2">
         <input type="number" name="repeat_weeks" class="form-control" placeholder="Weeks Repeating" min="1">
@@ -146,7 +146,7 @@
           <input type="number" name="duration" id="editDuration" min="1" class="form-control mb-2" required>
 
           <label class="form-label" for="editRate">Rate ($)</label>
-          <input type="number" step="0.01" min="0" name="rate" id="editRate" class="form-control mb-2" required>
+          <input type="number" step="any" min="0" name="rate" id="editRate" class="form-control mb-2" required>
         </div>
         <div class="modal-footer">
           <button type="submit" class="btn btn-success">Save Changes</button>

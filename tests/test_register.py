@@ -440,3 +440,20 @@ def test_the_register_offers_to_set_up_a_term_on_now_that_was_never_set_up(clien
     today("2026-12-08")
 
     assert f"/terms/start?term={term4['id']}" in page(client, f"/register?term={term4['id']}")
+
+
+def test_rates_with_cents_can_be_entered_everywhere(client, term4, student):
+    student(lesson_rate=66.67)
+
+    for url in ("/terms/start", "/students", f"/register?term={term4['id']}"):
+        html = page(client, url)
+        assert 'step="0.5"' not in html and 'step="300"' not in html                # times like 6:28 pm are fine too
+    assert 'id="termForm" novalidate' in page(client, "/terms/start")
+
+
+def test_a_rate_with_cents_is_used_when_starting_a_term(client, db, term4, student):
+    alice = student()
+
+    client.post("/terms/start", data=start_form(term4, {alice: ("1", "15:30", "30", "66.67")}))
+
+    assert {r[0] for r in db.execute("SELECT rate FROM lessons")} == {66.67}

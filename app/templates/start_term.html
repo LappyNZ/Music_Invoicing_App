@@ -16,7 +16,7 @@
 <div class="alert alert-warning">{% for p in problems %}<div>{{ p }}</div>{% endfor %}</div>
 {% endif %}
 
-<form method="post" action="{{ url_for('register_bp.start_term') }}" id="termForm">
+<form method="post" action="{{ url_for('register_bp.start_term') }}" id="termForm" novalidate>
   {% if term %}<input type="hidden" name="term" value="{{ term.id }}">{% endif %}
 
   <section class="panel" aria-labelledby="dates-h">
@@ -74,9 +74,9 @@
             <td><select id="day-{{ r.id }}" name="day_{{ r.id }}" class="form-select form-select-sm" aria-label="Day for {{ r.name }}">
                 <option value=""{{ ' selected' if not r.day }}>—</option>
                 {% for d in day_names %}<option value="{{ loop.index }}"{{ ' selected' if r.day == loop.index }}>{{ d }}</option>{% endfor %}</select></td>
-            <td><input type="time" name="time_{{ r.id }}" value="{{ r.time }}" step="300" class="form-control form-control-sm" aria-label="Time for {{ r.name }}"></td>
+            <td><input type="time" name="time_{{ r.id }}" value="{{ r.time }}" class="form-control form-control-sm" aria-label="Time for {{ r.name }}"></td>
             <td><input type="number" name="minutes_{{ r.id }}" value="{{ r.minutes }}" min="5" max="240" class="form-control form-control-sm" aria-label="Minutes for {{ r.name }}"></td>
-            <td><input type="number" name="rate_{{ r.id }}" value="{{ r.rate }}" min="0" step="0.5" class="form-control form-control-sm" aria-label="Rate per hour for {{ r.name }}"></td>
+            <td><input type="number" name="rate_{{ r.id }}" value="{{ r.rate }}" min="0" step="any" class="form-control form-control-sm" aria-label="Rate per hour for {{ r.name }}"></td>
           </tr>
           {% else %}
           <tr><td colspan="6">No students yet. Add them on the Students page first.</td></tr>
