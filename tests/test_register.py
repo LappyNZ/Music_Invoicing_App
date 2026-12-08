@@ -457,3 +457,15 @@ def test_a_rate_with_cents_is_used_when_starting_a_term(client, db, term4, stude
     client.post("/terms/start", data=start_form(term4, {alice: ("1", "15:30", "30", "66.67")}))
 
     assert {r[0] for r in db.execute("SELECT rate FROM lessons")} == {66.67}
+
+
+def test_lessons_left_in_the_holidays_before_a_new_term_can_be_deleted(client, db, student, lesson, today):
+    alice = student()
+    stray = [lesson(alice, "2026-12-28 15:30"), lesson(alice, "2027-01-25 15:30")]   # Weeks Repeating, run on
+    form = {"name": "Term 1 2027", "start": "2027-02-01", "end": "2027-04-16", "action": "preview"}
+
+    html = client.post("/terms/start", data=form).get_data(as_text=True)
+    assert "Delete the <b>2 lessons</b> entered in the holidays before the first day" in html and "(28 Dec to 25 Jan)" in html
+
+    client.post("/terms/start", data={**form, "action": "start", "drop_before": "1"})
+    assert not db.execute(f"SELECT 1 FROM lessons WHERE id IN ({stray[0]}, {stray[1]})").fetchone()

@@ -95,6 +95,14 @@
       {% if plan.replaced %}<li>Replace the <b>{{ plan.replaced_lessons }} lesson{{ 's' if plan.replaced_lessons != 1 }}</b> already entered for {{ plan.replaced|length }} student{{ 's' if plan.replaced|length != 1 }} (included in the lessons added above).</li>{% endif %}
       {% if plan.already %}<li>Keep the lessons already entered for {{ plan.already|length }} student{{ 's' if plan.already|length != 1 }}.</li>{% endif %}
     </ul>
+    {% if plan.before %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="drop_before" value="1" id="drop-before"{{ ' checked' if drop_before }}>
+      <label class="form-check-label" for="drop-before">Delete the <b>{{ plan.before }} lesson{{ 's' if plan.before != 1 }}</b> entered in the holidays before the first day
+        ({{ fmt_dm(plan.before_from) }}{{ ' to ' ~ fmt_dm(plan.before_to) if plan.before_to != plan.before_from }})</label>
+    </div>
+    <p class="hint">These are usually left over from repeating weeks. If they stay, they count as holiday lessons of the term before, to be invoiced with it.</p>
+    {% endif %}
     {% if plan.after %}
     <div class="form-check">
       <input class="form-check-input" type="checkbox" name="drop_after" value="1" id="drop-after"{{ ' checked' if drop_after }}>
@@ -117,7 +125,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   // The summary is worked out by the server; say when it no longer matches what's on the page.
   const form = document.getElementById('termForm'), note = document.querySelector('#plan .stale-note');
-  form.addEventListener('input', (e) => { if (e.target.name !== 'drop_after') note.hidden = false; });
+  form.addEventListener('input', (e) => { if (!['drop_after', 'drop_before'].includes(e.target.name)) note.hidden = false; });
   const all = document.getElementById('replace-all');
   if (all) all.addEventListener('click', () => {
     form.querySelectorAll('input[name^="replace_"]').forEach((box) => { box.checked = true; });

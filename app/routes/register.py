@@ -322,6 +322,18 @@ REPLACEABLE = """kind = 'regular' AND status IN ('taught', 'holiday')
                  AND (invoice_id IS NULL OR invoice_id IN (SELECT id FROM invoices WHERE status = 'draft'))"""
 
 
+def lessons_before(conn, term, start):
+    """Lessons entered in the holidays before the term and not billed: usually left over from repeating weeks.
+    Left there, they'd count as the previous term's holiday lessons, to be invoiced with it."""
+    previous = conn.execute("SELECT * FROM terms WHERE start_date < ? AND id IS NOT ? ORDER BY start_date DESC LIMIT 1",
+                            (start.isoformat(), term["id"] if term else None)).fetchone()
+    if not previous:
+        return []
+    return conn.execute("""SELECT id, lesson_time FROM lessons WHERE date(lesson_time) > ? AND date(lesson_time) < ?
+                             AND invoice_id IS NULL AND kind = 'regular' ORDER BY lesson_time""",
+                        (previous["end_date"], start.isoformat())).fetchall()
+
+
 def plan_term(conn, term, start, end, holidays, rows, form=None):
     """What starting the term would do. `rows` are the students' choices from the form.
 
@@ -355,11 +367,14 @@ def plan_term(conn, term, start, end, holidays, rows, form=None):
                                           AND date(lesson_time) IN ({','.join('?' * len(holidays)) or "''"})""",
                                        tuple(holidays)).fetchone()[0]
     after = lessons_after(conn, term, end)
+    before = lessons_before(conn, term, start)
     replaced = [r for r in rows if r["existing"] and r["replace"]]
     return {"new_lessons": new_lessons, "on_holidays": on_holidays + already_on_holidays,
             "students": sum(1 for r in rows if r["generate"]),
             "already": [r for r in rows if r["existing"] and not r["replace"]],
             "replaced": replaced, "replaced_lessons": sum(r["replaceable"] for r in replaced), "after": len(after),
+            "before": len(before), "before_from": T.day(before[0]["lesson_time"]) if before else None,
+            "before_to": T.day(before[-1]["lesson_time"]) if before else None,
             "after_from": T.day(after[0]["lesson_time"]) if after else None, "after_to": T.day(after[-1]["lesson_time"]) if after else None}
 
 
@@ -429,6 +444,7 @@ def start_term():
     if action == "start" and not problems:
         drop_after = f.get("drop_after") == "1"
         after = lessons_after(conn, term, end) if drop_after else []
+        after += lessons_before(conn, term, start) if f.get("drop_before") == "1" else []
         if term:
             conn.execute("UPDATE terms SET name=?, start_date=?, end_date=? WHERE id=?", (name, start.isoformat(), end.isoformat(), term["id"]))
             term = T.get_term(conn, term["id"])
@@ -468,10 +484,11 @@ def start_term():
         if plan["already"]:
             done.append(f"{len(plan['already'])} students’ lessons already entered kept")
         if after:
-            done.append(f"{len(after)} lessons after the last day deleted")
+            done.append(f"{len(after)} lessons left over in the holidays deleted")
         flash(f"{name} is set up: " + ", ".join(done) + ".", "success")
         return redirect(url_for("register_bp.register", term=term["id"], week=1))
     conn.close()
     return render_template("start_term.html", term=term, name=name, start=start, end=end, weeks=(end - T.monday_of(start)).days // 7 + 1,
                            holiday_rows=holiday_rows, rows=rows, plan=plan, problems=problems, previewed=action == "preview",
-                           drop_after=f is not None and f.get("drop_after") == "1", day_names=DAY_NAMES, fmt_long=fmt_long)
+                           drop_after=f is not None and f.get("drop_after") == "1",
+                           drop_before=f is not None and f.get("drop_before") == "1", day_names=DAY_NAMES, fmt_long=fmt_long)

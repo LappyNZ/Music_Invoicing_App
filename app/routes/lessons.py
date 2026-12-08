@@ -52,7 +52,6 @@ def lessons():
 
     if request.method == "POST":
         student_id = request.form["student_id"]
-        repeat_weeks = max(1, int(request.form.get("repeat_weeks") or 1))  # blank means just this week
         lesson, problem = read_lesson_form(request.form)
         if problem:
             flash(f"{problem} Nothing was added.", "danger")
@@ -60,16 +59,12 @@ def lessons():
             return redirect(url_for("lessons_bp.lessons"))
         start_dt, duration, rate = lesson
 
-        for i in range(repeat_weeks):
-            dt = start_dt + timedelta(weeks=i)
-            cur.execute("""
-                INSERT INTO lessons (student_id, lesson_time, duration, rate)
-                VALUES (?, ?, ?, ?)
-            """, (student_id, dt.strftime(DATETIME_FORMAT), duration, rate))
-
+        # One lesson only: weekly lessons come from starting a term, which knows where the term ends.
+        cur.execute("INSERT INTO lessons (student_id, lesson_time, duration, rate) VALUES (?, ?, ?, ?)",
+                    (student_id, start_dt.strftime(DATETIME_FORMAT), duration, rate))
         conn.commit()
         conn.close()
-        flash("Lesson(s) added successfully", "success")
+        flash("Lesson added", "success")
         return redirect(url_for("lessons_bp.lessons"))
 
     # --- Filtering ---

@@ -17,15 +17,15 @@ def test_adding_a_lesson_with_weeks_repeating_left_blank_adds_one_lesson(client,
     assert [tuple(r) for r in db.execute("SELECT lesson_time, duration FROM lessons")] == [("2026-10-12 15:00", 30)]
 
 
-def test_weeks_repeating_adds_one_lesson_per_week(client, db, make_student):
+def test_the_lessons_page_adds_one_lesson_only(client, db, make_student):
     alice = make_student()
 
     client.post("/lessons", data={
-        "student_id": alice, "lesson_time": "2026-10-12T15:00", "duration": "30", "rate": "60", "repeat_weeks": "3",
+        "student_id": alice, "lesson_time": "2026-10-12T15:00", "duration": "30", "rate": "60", "repeat_weeks": "30",
     })
 
-    assert [r[0] for r in db.execute("SELECT lesson_time FROM lessons ORDER BY lesson_time")] == [
-        "2026-10-12 15:00", "2026-10-19 15:00", "2026-10-26 15:00"]
+    assert db.execute("SELECT COUNT(*) FROM lessons").fetchone()[0] == 1
+    assert "repeat_weeks" not in client.get("/lessons").get_data(as_text=True)
 
 
 def test_version_endpoint_and_footer_show_the_build(client):
