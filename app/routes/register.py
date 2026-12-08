@@ -64,7 +64,7 @@ def register():
                week_list=[{"n": w, "start": T.week_start(term, w), "checked": w in checked, "holidays": w > term_weeks}
                           for w in range(1, weeks + 1)],
                students=active_students(conn), fmt_dm=fmt_dm, fmt_day=fmt_day, symbols=SYMBOLS, words=WORDS, days=DAY_NAMES,
-               started=bool(term["started_at"]), future=T.day(term["start_date"]) > today)
+               started=bool(term["started_at"]), future=T.day(term["start_date"]) > today, ended=T.day(term["end_date"]) < today)
     if view == "term":
         ctx.update(grid(conn, term, weeks))
     else:
@@ -317,14 +317,32 @@ def lessons_after(conn, term, end):
                         (end.isoformat(), limit.isoformat())).fetchall()
 
 
-def plan_term(conn, term, start, end, holidays, rows):
-    """What starting the term would do. `rows` are the students' choices from the form."""
+# Lessons the start page may replace: regular ones nobody has marked, not on a sent invoice.
+REPLACEABLE = """kind = 'regular' AND status IN ('taught', 'holiday')
+                 AND (invoice_id IS NULL OR invoice_id IN (SELECT id FROM invoices WHERE status = 'draft'))"""
+
+
+def plan_term(conn, term, start, end, holidays, rows, form=None):
+    """What starting the term would do. `rows` are the students' choices from the form.
+
+    A student whose lessons are already entered can have them replaced by a lesson every week from their regular
+    lesson. That's ticked to begin with for a term not set up yet, when nobody has marked any of their lessons."""
+    span = (start.isoformat(), end.isoformat())
     existing = {r[0]: r[1] for r in conn.execute("""SELECT student_id, COUNT(*) FROM lessons WHERE date(lesson_time) BETWEEN ? AND ?
-                                                    GROUP BY student_id""", (start.isoformat(), end.isoformat()))}
+                                                    GROUP BY student_id""", span)}
+    replaceable = {r[0]: r[1] for r in conn.execute(f"""SELECT student_id, COUNT(*) FROM lessons WHERE date(lesson_time) BETWEEN ? AND ?
+                                                       AND {REPLACEABLE} GROUP BY student_id""", span)}
+    fresh_term = bool(term) and not term["started_at"]
     new_lessons = on_holidays = 0
     for row in rows:
-        row["existing"] = existing.get(row["id"], 0)
-        if not row["include"] or row["existing"] or not row["valid"]:
+        row["existing"], row["replaceable"] = existing.get(row["id"], 0), replaceable.get(row["id"], 0)
+        if form is not None:
+            row["replace"] = form.get(f"replace_{row['id']}") == "1"
+        else:
+            row["replace"] = fresh_term and row["existing"] > 0 and row["replaceable"] == row["existing"] and row["valid"]
+        row["replace"] = row["replace"] and row["valid"] and row["replaceable"] > 0
+        row["generate"] = row["valid"] and (row["replace"] if row["existing"] else row["include"])
+        if not row["generate"]:
             continue
         for week in range((end - T.monday_of(start)).days // 7 + 1):
             d = T.monday_of(start) + timedelta(weeks=week, days=row["day"] - 1)
@@ -337,9 +355,11 @@ def plan_term(conn, term, start, end, holidays, rows):
                                           AND date(lesson_time) IN ({','.join('?' * len(holidays)) or "''"})""",
                                        tuple(holidays)).fetchone()[0]
     after = lessons_after(conn, term, end)
+    replaced = [r for r in rows if r["existing"] and r["replace"]]
     return {"new_lessons": new_lessons, "on_holidays": on_holidays + already_on_holidays,
-            "students": sum(1 for r in rows if r["include"] and r["valid"] and not r["existing"]),
-            "already": [r for r in rows if r["existing"]], "after": len(after),
+            "students": sum(1 for r in rows if r["generate"]),
+            "already": [r for r in rows if r["existing"] and not r["replace"]],
+            "replaced": replaced, "replaced_lessons": sum(r["replaceable"] for r in replaced), "after": len(after),
             "after_from": T.day(after[0]["lesson_time"]) if after else None, "after_to": T.day(after[-1]["lesson_time"]) if after else None}
 
 
@@ -404,7 +424,7 @@ def start_term():
     holiday_rows = [{"date": T.day(d), "iso": d, "name": n, "on": d in chosen} for d, n in sorted(known.items())]
 
     rows = student_rows(conn, f)
-    plan = plan_term(conn, term, start, end, chosen, rows)
+    plan = plan_term(conn, term, start, end, chosen, rows, f)
     action = f.get("action") if f is not None else None
     if action == "start" and not problems:
         drop_after = f.get("drop_after") == "1"
@@ -430,7 +450,10 @@ def start_term():
                 conn.execute("""UPDATE lessons SET rate=? WHERE student_id=? AND kind='regular' AND date(lesson_time) BETWEEN ? AND ?
                                   AND (invoice_id IS NULL OR invoice_id IN (SELECT id FROM invoices WHERE status='draft'))""",
                              (row["rate_n"], row["id"], start.isoformat(), end.isoformat()))
-            if row["include"] and not row["existing"]:
+            if row["existing"] and row["replace"]:    # start them again from their regular lesson
+                conn.execute(f"DELETE FROM lessons WHERE student_id=? AND date(lesson_time) BETWEEN ? AND ? AND {REPLACEABLE}",
+                             (row["id"], start.isoformat(), end.isoformat()))
+            if row["generate"]:
                 add_weekly_lessons(conn, term, row["id"], row["day"], row["time_t"], row["minutes_n"], row["rate_n"])
         for lesson in after:
             conn.execute("DELETE FROM lessons WHERE id=? AND invoice_id IS NULL", (lesson["id"],))
@@ -440,6 +463,8 @@ def start_term():
         conn.commit()
         conn.close()
         done = [f"{plan['new_lessons']} lessons added"]
+        if plan["replaced"]:
+            done.append(f"{plan['replaced_lessons']} lessons entered earlier replaced for {len(plan['replaced'])} students")
         if plan["already"]:
             done.append(f"{len(plan['already'])} students’ lessons already entered kept")
         if after:

@@ -63,7 +63,7 @@ def invoice_list():
     conn = get_db()
     show = request.args.get("show", "term")
     terms = T.all_terms(conn)
-    term = T.get_term(conn, request.args.get("term", type=int) or 0) or T.invoicing_term(conn, T.today())
+    term = T.get_term(conn, request.args.get("term", type=int) or 0) or B.focus_term(conn, T.today())
     student_id = request.args.get("student_id", type=int)
     student = None
     if student_id:
@@ -97,7 +97,7 @@ def old_list():
 @invoices_bp.route("/invoices/make", methods=["GET", "POST"])
 def make_invoices():
     conn = get_db()
-    term = T.get_term(conn, request.values.get("term", type=int) or 0) or T.invoicing_term(conn, T.today())
+    term = T.get_term(conn, request.values.get("term", type=int) or 0) or B.focus_term(conn, T.today())
     if request.method == "POST":
         made = B.make_drafts(conn, term, family=bool(request.form.get("family")), carry=bool(request.form.get("carry")))
         conn.commit()
@@ -120,10 +120,14 @@ def make_invoices():
     checked = T.checked_weeks(conn, term)
     unchecked = [w for w in range(1, T.term_weeks(term) + 1) if w not in checked and T.week_start(term, w) <= today]
     elsewhere = [dict(r, period=f"{fmt_dm(T.day(r['start_date']))} to {fmt_full(T.day(r['end_date']))}") for r in B.already_billed_elsewhere(conn, term)]
+    after = [T.day(r[0]) for r in conn.execute("""SELECT date(lesson_time) FROM lessons WHERE invoice_id IS NULL AND status IN ('taught', 'missed')
+                                                    AND date(lesson_time) > ? AND date(lesson_time) <= ? ORDER BY lesson_time""",
+                                                 (term["end_date"], T.register_end(conn, term).isoformat()))]
     conn.close()
     return render_template("make_invoices.html", term=term, unbilled=unbilled, owing=owing,
                            families=[S.list_text(names) for names in families.values() if len(names) > 1], unchecked=unchecked,
-                           running=T.day(term["end_date"]) >= today, elsewhere=elsewhere, owing_total=sum(o["owing"] for o in owing))
+                           running=T.day(term["end_date"]) >= today, elsewhere=elsewhere, owing_total=sum(o["owing"] for o in owing),
+                           after=after, after_week=T.week_of(term, after[0]) if after else None)
 
 
 @invoices_bp.route("/invoices/make/release", methods=["POST"])

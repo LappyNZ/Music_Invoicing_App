@@ -21,9 +21,10 @@ def weeks_text(weeks):
 def home():
     conn = get_db()
     today = T.today()
-    current, term = T.current_term(conn, today), T.invoicing_term(conn, today)
+    current, term = T.current_term(conn, today), B.focus_term(conn, today)
     upcoming = T.upcoming_term(conn, today)
-    ctx = {"today": today, "fmt_long": fmt_long, "money": money, "term": term, "current": current, "upcoming": upcoming}
+    ctx = {"today": today, "fmt_long": fmt_long, "money": money, "term": term, "current": current, "upcoming": upcoming,
+           "next_name": T.suggest_next_term(conn)[0]}
     if not term:
         conn.close()
         return render_template("home.html", title="Welcome", sub="Start by setting up a term.", step={
@@ -36,28 +37,33 @@ def home():
     checked = T.checked_weeks(conn, term)
     past = [w for w in range(1, weeks + 1) if T.week_start(term, w) <= today]
     unchecked = [w for w in past if w not in checked]
+    due = [w for w in unchecked if not (in_term and w == T.week_of(term, today))]   # weeks that are over
+    near_end = in_term and today >= T.week_start(term, max(1, weeks - 2))           # the last three weeks
     invoices = [i for i in conn.execute("SELECT * FROM invoices WHERE term_id=?", (term["id"],)).fetchall() if i["status"] != "void"]
     drafts = [i for i in invoices if i["status"] in ("draft", "revising")]
     settled = [i for i in invoices if B.state(conn, i) in ("paid", "carried", "written_off")]
-    unbilled = B.unbilled_students(conn, term) if ended else []
+    unbilled = B.unbilled_students(conn, term) if ended or near_end else []
     waiting = sorted((summary(conn, i) for i in conn.execute("SELECT * FROM invoices WHERE status='sent'").fetchall()
                       if B.is_open(conn, i)), key=lambda r: r["sent"] or "")
     owing = sum(r["owing"] for r in waiting)
     next_up = upcoming if upcoming and not upcoming["started_at"] else None
 
-    if unchecked and not invoices and (ended or len(unchecked) > 1):
-        step = {"title": f"Check {weeks_text(unchecked)} in the register",
+    if due and not invoices:
+        step = {"title": f"Check {weeks_text(due)} in the register",
                 "text": f"{len(checked)} of {weeks} weeks are checked. Go through the diary week by week and change only the lessons that were different.",
-                "url": url_for("register_bp.register", term=term["id"], week=unchecked[0]), "label": f"Open week {unchecked[0]}"}
-    elif ended and unbilled:
-        step = {"title": f"Make the {term['name']} invoices",
-                "text": f"{len(unbilled)} students have lessons to invoice. The drafts are made from the register in one go, and nothing is emailed until you say so.",
+                "url": url_for("register_bp.register", term=term["id"], week=due[0]), "label": f"Open week {due[0]}"}
+    elif unbilled:
+        text = (f"{len(unbilled)} student{'s have' if len(unbilled) != 1 else ' has'} lessons to invoice. The drafts are made from "
+                "the register in one go, and nothing is emailed until you say so.")
+        if not ended:
+            text += f" {term['name']} ends {fmt_long(T.day(term['end_date']))}: the lessons still to come are included, as they are in the register now."
+        step = {"title": f"Make the {term['name']} invoices", "text": text,
                 "url": url_for("invoices_bp.make_invoices", term=term["id"]), "label": "Make invoices"}
     elif drafts:
         text = f"{money(sum(B.total_cents(conn, i) for i in drafts))} in total. Open any of them to add an item or read the email."
-        if unchecked and (ended or len(unchecked) > 1):
-            which = weeks_text(unchecked)
-            text += f" {which[0].upper()}{which[1:]} {'isn’t' if len(unchecked) == 1 else 'aren’t'} checked in the register yet: the drafts update if you change it."
+        if due:
+            which = weeks_text(due)
+            text += f" {which[0].upper()}{which[1:]} {'isn’t' if len(due) == 1 else 'aren’t'} checked in the register yet: the drafts update if you change it."
         step = {"title": f"Check and send {len(drafts)} invoice{'s' if len(drafts) != 1 else ''}", "text": text,
                 "url": url_for("invoices_bp.invoice_list", term=term["id"]), "label": "Review invoices"}
     elif next_up:
@@ -84,7 +90,7 @@ def home():
 
     steps = [
         {"name": "Register", "text": f"{len(checked)} of {weeks} weeks checked", "done": len(checked) >= weeks,
-         "url": url_for("register_bp.register", term=term["id"], week=(unchecked or [1])[0])},
+         "url": url_for("register_bp.register", term=term["id"], week=(due or unchecked or [1])[0])},
         {"name": "Invoices", "text": f"{len(invoices)} made" if invoices else "Not made yet", "done": bool(invoices) and not unbilled,
          "url": url_for("invoices_bp.invoice_list", term=term["id"])},
         {"name": "Sent", "text": f"{len(invoices) - len(drafts)} of {len(invoices)} sent" if invoices else "Nothing to send yet",

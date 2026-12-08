@@ -113,6 +113,17 @@ def test_amounts_owing_are_added_only_when_asked(client, db, term3, alice, make_
     assert (invoice(db, old)["status"], invoice(db, old)["carried_to"]) == ("carried", draft["id"])
 
 
+def test_lessons_after_the_last_day_of_term_are_pointed_out(client, db, today, term4, student, lesson):
+    alice = student()
+    weekly(lesson, alice, weeks=11, start="2026-10-12")               # one too many: Mon 21 Dec
+    today("2026-12-08")
+
+    html = page(client, f"/invoices/make?term={term4['id']}")
+
+    assert "1 lesson in the register is after the last day of term</b>" in html and "(Mon 21 Dec)" in html
+    assert f"/register?term={term4['id']}&amp;week=11" in html
+
+
 def test_lessons_an_older_invoice_covered_can_be_billed_on_the_term_instead(client, db, term3, alice, make_invoice):
     old = make_invoice(alice, status="sent", emailed_at="2026-06-30 09:00:00")
     db.execute("UPDATE lessons SET invoice_id=?", (old,))       # how the upgrade links an invoice's lessons by its dates

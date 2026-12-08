@@ -63,8 +63,8 @@
       <p class="mb-2">{{ upcoming.name }} is set up and starts {{ fmt_long(upcoming.start_date|todate) }}.</p>
       <a class="btn btn-light-glass border" href="{{ url_for('register_bp.register', term=upcoming.id) }}">Open its register</a>
       {% else %}
-      <p class="mb-2">When you know the next term’s dates, set it up here.</p>
-      <a class="btn btn-light-glass border" href="{{ url_for('register_bp.start_term') }}">Start the next term</a>
+      <p class="mb-2">{{ next_name }} isn’t set up yet. When you know its dates, set it up here.</p>
+      <a class="btn btn-light-glass border" href="{{ url_for('register_bp.start_term') }}">Set up {{ next_name }}</a>
       {% endif %}
     </section>
   </div>
