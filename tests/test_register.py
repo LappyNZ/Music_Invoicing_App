@@ -446,7 +446,8 @@ def test_rates_with_cents_can_be_entered_everywhere(client, term4, student):
     student(lesson_rate=66.67)
 
     for url in ("/terms/start", "/students", f"/register?term={term4['id']}"):
-        assert 'step="0.5"' not in page(client, url)
+        html = page(client, url)
+        assert 'step="0.5"' not in html and 'step="300"' not in html                # times like 6:28 pm are fine too
     assert 'id="termForm" novalidate' in page(client, "/terms/start")
 
 

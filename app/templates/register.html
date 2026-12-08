@@ -108,7 +108,7 @@
       </select></div>
     <div class="col-md-2"><label class="form-label" for="x-date">Day</label>
       <select id="x-date" name="date" class="form-select">{% for d in week_dates %}<option value="{{ d.isoformat() }}">{{ fmt_day(d) }}</option>{% endfor %}</select></div>
-    <div class="col-md-2"><label class="form-label" for="x-time">Time</label><input id="x-time" type="time" name="time" value="16:00" step="300" class="form-control" required></div>
+    <div class="col-md-2"><label class="form-label" for="x-time">Time</label><input id="x-time" type="time" name="time" value="16:00" class="form-control" required></div>
     <div class="col-md-1"><label class="form-label" for="x-minutes">Minutes</label><input id="x-minutes" type="number" name="minutes" value="30" min="5" max="240" class="form-control" required></div>
     <div class="col-md-3"><label class="form-label" for="x-note">Note (optional)</label><input id="x-note" type="text" name="note" class="form-control" placeholder="e.g. makeup for 16 Sep"></div>
     <div class="col-md-1"><button class="btn btn-teal w-100" type="submit">Add</button></div>
@@ -130,7 +130,7 @@
       <select id="w-from" name="from_week" class="form-select">{% for w in range(1, term_weeks + 1) %}<option value="{{ w }}"{{ ' selected' if w == week }}>{{ w }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label" for="w-day">Day</label>
       <select id="w-day" name="day" class="form-select">{% for d in days[:6] %}<option value="{{ loop.index }}">{{ d }}</option>{% endfor %}</select></div>
-    <div class="col-md-2"><label class="form-label" for="w-time">Time</label><input id="w-time" type="time" name="time" value="16:00" step="300" class="form-control" required></div>
+    <div class="col-md-2"><label class="form-label" for="w-time">Time</label><input id="w-time" type="time" name="time" value="16:00" class="form-control" required></div>
     <div class="col-md-1"><label class="form-label" for="w-minutes">Minutes</label><input id="w-minutes" type="number" name="minutes" value="30" min="5" max="240" class="form-control" required></div>
     <div class="col-md-1"><label class="form-label" for="w-rate">$ / hour</label><input id="w-rate" type="number" name="rate" value="70" min="0" step="any" class="form-control" required></div>
     <div class="col-md-1"><button class="btn btn-teal w-100" type="submit">Add</button></div>
@@ -215,7 +215,7 @@
         <p id="editBilled" class="small" hidden></p>
         <div class="row g-2">
           <div class="col-6"><label class="form-label" for="e-date">Day</label><input type="date" id="e-date" name="date" class="form-control" required></div>
-          <div class="col-6"><label class="form-label" for="e-time">Time</label><input type="time" id="e-time" name="time" step="300" class="form-control" required></div>
+          <div class="col-6"><label class="form-label" for="e-time">Time</label><input type="time" id="e-time" name="time" class="form-control" required></div>
           <div class="col-6"><label class="form-label" for="e-minutes">Minutes</label><input type="number" id="e-minutes" name="minutes" min="5" max="240" class="form-control" required></div>
           <div class="col-6"><label class="form-label" for="e-rate">$ per hour</label><input type="number" id="e-rate" name="rate" min="0" step="any" class="form-control" required></div>
           <div class="col-12"><label class="form-label" for="e-note">Note</label><input type="text" id="e-note" name="note" class="form-control" placeholder="e.g. makeup for 16 Sep"></div>
