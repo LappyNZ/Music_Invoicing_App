@@ -165,12 +165,6 @@ def today() -> date:
     return date.fromisoformat(pinned) if pinned else date.today()
 
 
-def invoicing_term(conn, on: date):
-    """The term whose invoices are due: the latest one that has finished, else the one on now."""
-    ended = conn.execute("SELECT * FROM terms WHERE end_date < ? ORDER BY start_date DESC LIMIT 1", (on.isoformat(),)).fetchone()
-    return ended or current_term(conn, on)
-
-
 def valid_date(text) -> bool:
     try:
         date.fromisoformat(str(text))

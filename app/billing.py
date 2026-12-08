@@ -145,6 +145,26 @@ def unbilled_students(conn, term):
                         (T.register_end(conn, term).isoformat(),)).fetchall()
 
 
+def still_to_do(conn, term) -> bool:
+    """Whether a term still has lessons to invoice or invoices to send."""
+    if unbilled_students(conn, term):
+        return True
+    return conn.execute("SELECT 1 FROM invoices WHERE term_id=? AND status IN ('draft', 'revising') LIMIT 1",
+                        (term["id"],)).fetchone() is not None
+
+
+def focus_term(conn, today):
+    """The term Home and Invoices are about: one that has finished, while it still has lessons to invoice or
+    invoices to send; otherwise the term on now (in the holidays, the one that just finished)."""
+    on = today.isoformat()
+    ended = conn.execute("SELECT * FROM terms WHERE end_date < ? ORDER BY start_date DESC LIMIT 1", (on,)).fetchone()
+    on_now = conn.execute("SELECT * FROM terms WHERE start_date <= ? AND end_date >= ? ORDER BY start_date DESC LIMIT 1",
+                          (on, on)).fetchone()
+    if on_now and not (ended and still_to_do(conn, ended)):
+        return on_now
+    return ended or on_now or T.current_term(conn, today)
+
+
 def already_billed_elsewhere(conn, term):
     """Lessons in this term that an older invoice's dates already covered, by student."""
     return conn.execute("""SELECT students.id AS student_id, students.name, invoices.id AS invoice_id, invoices.invoice_number,

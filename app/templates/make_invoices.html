@@ -22,6 +22,16 @@
 <div class="panel mb-3">{{ term.name }} isn’t over yet, so the invoices will include the lessons still to come, as they are in the register now.</div>
 {% endif %}
 
+{% if after %}
+<div class="panel warn mb-3">
+  <b>{{ after|length }} lesson{{ 's' if after|length != 1 }} in the register {{ 'are' if after|length != 1 else 'is' }} after the last day of term</b>
+  ({{ fmt_day(after[0]) }}{{ ' to ' ~ fmt_day(after[-1]) if after[-1] != after[0] }}), so {{ 'they’ll' if after|length != 1 else 'it’ll' }} be charged on these invoices.
+  That’s right for makeup lessons in the holidays. If {{ 'they’re' if after|length != 1 else 'it’s' }} left over from repeating weeks,
+  mark {{ 'them' if after|length != 1 else 'it' }} <b>Cancelled</b> or delete {{ 'them' if after|length != 1 else 'it' }} in the register first.
+  <a class="btn btn-sm btn-teal ms-1" href="{{ url_for('register_bp.register', term=term.id, week=after_week) }}">Open the holidays week</a>
+</div>
+{% endif %}
+
 {% if elsewhere %}
 <section class="panel warn mb-3" aria-labelledby="elsewhere-h">
   <h3 id="elsewhere-h" class="h5">Some {{ term.name }} lessons are already on an older invoice</h3>

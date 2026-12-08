@@ -357,3 +357,47 @@ def test_home_before_any_term(client, db):
     db.commit()
 
     assert "Set up your first term" in page(client, "/")
+
+
+def test_home_moves_on_to_the_term_on_now_once_the_last_one_is_done(client, db, today, term3, term4, student, lesson, gmail):
+    alice = student()
+    weekly(lesson, alice, weeks=10)                                   # Term 3: invoiced and sent below
+    weekly(lesson, alice, weeks=10, start="2026-10-12")               # Term 4
+    client.post("/invoices/make", data={"term": term3["id"]})
+    client.post(f"/invoices/{db.execute('SELECT id FROM invoices').fetchone()[0]}/send")
+    today("2026-12-08")                                                # Tuesday of week 9 of Term 4
+
+    html = page(client, "/")
+    assert "Term 4 2026 · week 9 of 10" in html
+    assert "Check weeks 1 to 8 in the register" in html                # week 9 isn't over yet
+    assert "Set up Term 1 2027" in html and "Start the next term" not in html
+
+    for week in range(1, 9):
+        client.post("/register/week", data={"term": term4["id"], "week": week, "checked": "1"})
+    html = page(client, "/")
+    assert "Make the Term 4 2026 invoices" in html
+    assert f"/invoices/make?term={term4['id']}" in html
+    assert f'<option value="{term4["id"]}" selected>Term 4 2026' in page(client, "/invoices")      # Invoices opens on it too
+
+
+def test_home_stays_on_the_last_term_while_it_still_has_invoices_to_make(client, db, today, term3, student, lesson):
+    alice = student()
+    weekly(lesson, alice, weeks=10)                                   # Term 3, not invoiced yet
+    lesson(alice, "2026-10-12 15:30")
+    today("2026-10-20")                                                # into Term 4
+
+    html = page(client, "/")
+
+    assert "Term 3 2026 has finished" in html
+    assert "Check weeks 1 to 10 in the register" in html
+
+
+def test_home_leaves_making_invoices_until_the_last_weeks_of_term(client, db, today, term4, student, lesson):
+    weekly(lesson, student(), weeks=10, start="2026-10-12")
+    for week in range(1, 5):
+        client.post("/register/week", data={"term": term4["id"], "week": week, "checked": "1"})
+    today("2026-11-10")                                                # week 5
+
+    html = page(client, "/")
+
+    assert "Term 4 2026 · week 5 of 10" in html and "Make the Term 4 2026 invoices" not in html

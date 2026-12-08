@@ -102,6 +102,10 @@ are ticked; untick a day you teach), everyone's regular lesson, and the rate for
 Lessons already entered for Term 4 are kept as they are. If it offers to delete lessons entered after the
 last day, tick it when they're leftovers from *Weeks Repeating*. Nothing changes until you press *Start*.
 
+**Every term after that:** once a term's invoices are all made and sent, Home moves on to the term that's on
+now. From its last three weeks, Home offers *Make the Term N invoices* (they include the lessons still to
+come, as they are in the register). To make them at any other time, choose the term at the top of *Invoices*.
+
 ## Rolling back to an earlier version
 
 Every published version also has a tag named after its commit, e.g. `sha-32d6a47`. The tags are listed on
